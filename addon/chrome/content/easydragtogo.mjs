@@ -50,17 +50,19 @@ export class easyDragToGo {
     }
 
     dragStart(aEvent) {
+        this.external = aEvent.type == "dragover";
         this.onStartEvent = aEvent;
         this.StartAlready = true;
         this.dragsettimeout();
     }
 
-    clean() {
+    clean(timedOut = false) {
         this.qr.clear();
         this.qrType = null;
         this.timeId?.cancel();
         this.timeId = null;
-        this.StartAlready = false;
+        this.StartAlready = timedOut ? "TO" : false;
+        if (!timedOut) this.external = false;
         if (this.onDropEvent) {
             this.onDropEvent.preventDefault();
             this.onDropEvent.stopPropagation();
@@ -73,10 +75,7 @@ export class easyDragToGo {
         if (timeout > 0) {
             this.timeId?.cancel();
             this.timeId = Components.classes["@mozilla.org/timer;1"].createInstance(Components.interfaces.nsITimer);
-            this.timeId.initWithCallback(_=>{
-                this.clean();
-                this.StartAlready = 'TO';
-            }, timeout, Components.interfaces.nsITimer.TYPE_ONE_SHOT);
+            this.timeId.initWithCallback(() => this.clean(true), timeout, Components.interfaces.nsITimer.TYPE_ONE_SHOT);
         }
     }
 
@@ -147,6 +146,7 @@ export class easyDragToGo {
         this.frame.addEventListener('pagehide', this, true);
         this.frame.addEventListener('dragstart', this, true, true);
         this.frame.addEventListener('dragover', this, false, true);
+        this.frame.addEventListener('dragleave', this, true, true);
         this.frame.addEventListener('dragend', this, true, true);
         this.frame.addEventListener('drop', this, false, true);
         this.frame.addEventListener('keyup', this, false);
@@ -159,6 +159,7 @@ export class easyDragToGo {
         this.frame.removeEventListener('pagehide', this, true);
         this.frame.removeEventListener('dragstart', this, true);
         this.frame.removeEventListener('dragover', this, false);
+        this.frame.removeEventListener('dragleave', this, true);
         this.frame.removeEventListener('dragend', this, true);
         this.frame.removeEventListener('drop', this, false);
         this.frame.removeEventListener('keyup', this, false);
@@ -170,8 +171,14 @@ export class easyDragToGo {
                 this.qr.prepare(e);
                 break;
             case 'mouseup':
-            case 'pagehide':
                 this.qr.clear();
+                break;
+            case 'pagehide':
+                if (e.target == this.frame.content.document) this.clean();
+                else this.qr.clear();
+                break;
+            case 'dragleave':
+                if (this.external && !e.relatedTarget) this.clean();
                 break;
             case 'dragstart': {
                 this.qrType = null;
@@ -269,7 +276,7 @@ export class easyDragToGo {
         //console.error("type:" + type);
 
         var src, contentType, contentDisposition, referrerInfo; //资源地址
-        var sourceNode = this.onStartEvent.type == "dragover" ? null : this.onStartEvent.target;
+        var sourceNode = this.external ? null : this.onStartEvent.target;
         if (this.qrType) {
             target = this.qrType;
             url = target == "link" ? this.SecurityCheckURL(dt.getData("text/uri-list")) : textStr;
@@ -327,7 +334,7 @@ export class easyDragToGo {
             referrerInfo = ChromeUtils.importESModule("resource://gre/modules/E10SUtils.sys.mjs").E10SUtils.serializeReferrerInfo(referrer);
         } catch (e) { }
 
-        if (this.onStartEvent.type == "dragover") {
+        if (this.external) {
             target = "fromContentOuter." + (target == "text" ? "text" : "link");
             if (this.utils.getPref(target, "") == "do-nothing") {
                 this.clean();

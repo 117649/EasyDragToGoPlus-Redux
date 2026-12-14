@@ -81,7 +81,7 @@ function shutdown(data, reason) {
   try {
     Services.obs.removeObserver(documentObserver, "chrome-document-loaded");
   } catch (error) {
-    if (error.result !== Cr.NS_ERROR_FAILURE) throw error;
+    if (error.result !== Cr.NS_ERROR_FAILURE && error.result !== Cr.NS_ERROR_INVALID_ARG) throw error;
   }
   Services.mm.broadcastAsyncMessage("easyDragToGo:rm");
   Services.mm.removeDelayedFrameScript(fs);
