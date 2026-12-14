@@ -77,6 +77,9 @@
       menu.value = val;
       if (val == "c" || val == "d")
         val = easyDragSettings.engineLabel(menu.firstChild, val);
+      else if (val.startsWith("=")) {
+        try { val = decodeURIComponent(val.slice(1)); } catch (e) { }
+      }
       menu.setAttribute("label", val);
     }
 
@@ -100,7 +103,7 @@
     }
 
     get _selectedItem() {
-      return this.childNodes[0].selectedItem.value;
+      return this.childNodes[0].value;
     }
   }
 

@@ -85,13 +85,16 @@ this.easyDragToGo = {
 
 
         // get search strings
-        if ((target == "text" || target == "fromContentOuter.text") && act.indexOf("search-") == 0) {
-            const [, , engineName = "c", action] = act.match(this.searchAction) || [];
+        if ((target == "text" || target == "fromContentOuter.text") && /^search[-=]/.test(act)) {
+            let [, prefix, engineName = "c", action] = act.match(this.searchAction) || [];
             if (!action) return;
             if (/^(fg|bg|cur|site)$/.test(action)) {
-                const submission = this.getSearchSubmission(aURI, act);
+                const submission = this.getEngineSubmission(aURI, engineName, action, prefix == "=");
                 if (!submission?.uri?.spec) {
-                    if (engineName == "c" || engineName == "d") return alert("No Search Engines!");
+                    if (prefix == "-" && (engineName == "c" || engineName == "d")) return alert("No Search Engines!");
+                    if (prefix == "=") {
+                        try { engineName = decodeURIComponent(engineName); } catch (e) { }
+                    }
                     return alert("Search engine unavailable: " + engineName);
                 }
                 uri = submission.uri.spec;
@@ -305,7 +308,7 @@ this.easyDragToGo = {
         try { new Function("target", "url", "src", "X", "Y", code)(target, url, src, X, Y); } catch (ex) { alert("Easy DragToGo+ Error: \n" + ex); }
     },
 
-    searchAction: /^search(-)(?:(.+?)-?)?(fg|bg|cur|site|find|savetext|copyToClipboard|list)$/,
+    searchAction: easyDragUtils.searchAction,
 
     getSearchEngine: function (name, named = false) {
         const ss = this.SearchService;
@@ -320,11 +323,21 @@ this.easyDragToGo = {
         return engine?.hidden ? null : engine;
     },
 
-    getSearchSubmission: function (searchStr, action) {
+    getSearchSubmission: function (searchStr, action, type) {
         try {
-            const [, , name = "c", mode] = action.match(this.searchAction);
+            // Custom actions also call this with a complete saved action.
+            if (type) action = "search-" + action + "-" + type;
+            const [, prefix, name = "c", mode] = action.match(this.searchAction);
+            return this.getEngineSubmission(searchStr, name, mode, prefix == "=");
+        } catch (e) {
+            return null;
+        }
+    },
+
+    getEngineSubmission: function (searchStr, name, mode, named) {
+        try {
             if (mode == "site") searchStr = "site:" + URILoadingHelper.getTargetWindow(window).gBrowser.currentURI.host + " " + searchStr;
-            return this.getSearchEngine(name)?.getSubmission(searchStr, null);
+            return this.getSearchEngine(named ? decodeURIComponent(name) : name, named)?.getSubmission(searchStr, null);
         } catch (e) {
             return null;
         }

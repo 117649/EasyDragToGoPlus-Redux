@@ -1,6 +1,9 @@
 ﻿// Code by Sunwan
 //
 
+const searchModes = "(fg|bg|cur|site|find|savetext|copyToClipboard|list)$";
+const searchEnd = new RegExp("-" + searchModes);
+
 export const easyDragUtils = {
 
     pref:           Components.classes['@mozilla.org/preferences-service;1'].
@@ -32,13 +35,21 @@ export const easyDragUtils = {
 
     gestureModes: ["RLUD", "UD", "RL", "A", "N"],
     gestureDirections: ["A", "R", "L", "U", "D"],
+    searchAction: new RegExp("^search([-=])(?:(.+)-|(?<=-))" + searchModes),
 
     getGesture: function(target) {
       var value = this.getPref(target + ".actionSets", "|");
       var actions = {};
-      for (var direction of this.gestureDirections) {
-        var match = value.match(new RegExp(direction + ":(.+?)(\\s+[ARLUD]:|$)"));
-        if (match) actions[direction] = match[1];
+      let previous;
+      for (const [field, direction, action] of value.matchAll(/(?:^|\||\s+)([ARLUD]):(.*?)(?=\s+[ARLUD]:|$)/g)) {
+        // Older settings stored engine names such as "ACME R: west" without escaping the direction marker.
+        if (/^search-/.test(actions[previous]) && !/^(search[-=]|custom#|do-nothing$|(?:img|save|link)-)/.test(action) &&
+            (!searchEnd.test(actions[previous]) || searchEnd.test(action))) {
+          actions[previous] += field;
+        } else {
+          actions[direction] = action;
+          previous = direction;
+        }
       }
       return { mode: value.split("|")[0], actions };
     },
