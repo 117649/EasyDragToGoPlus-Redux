@@ -86,15 +86,15 @@ this.easyDragToGo = {
 
         // get search strings
         if ((target == "text" || target == "fromContentOuter.text") && act.indexOf("search-") == 0) {
-            var submission = this.getSearchSubmission(aURI, act);
-            if (submission) {
+            const [, , action] = act.match(this.searchAction) || [];
+            if (!action) return;
+            if (/^(fg|bg|cur|site)$/.test(action)) {
+                const submission = this.getSearchSubmission(aURI, act);
+                if (!submission?.uri?.spec) return alert("No Search Engines!");
                 uri = submission.uri.spec;
                 postData.value = submission.postData;
-                if (uri && /(fg|bg|cur|find|site|savetext|copyToClipboard|list)$/.test(act)) act = "search-" + RegExp.$1; //得到如“search-fg”
-                else act = "";
-            } else act = "";
-
-            if (!act) alert("No Search Engines!");
+            }
+            act = "search-" + action;
         }
 
         //console.info("action: " + act);
@@ -301,6 +301,8 @@ this.easyDragToGo = {
     customCode: function (code, url, src, target, X, Y) {
         try { new Function("target", "url", "src", "X", "Y", code)(target, url, src, X, Y); } catch (ex) { alert("Easy DragToGo+ Error: \n" + ex); }
     },
+
+    searchAction: /^search(-)(?:(.+?)-?)?(fg|bg|cur|site|find|savetext|copyToClipboard|list)$/,
 
     getSearchSubmission: function (searchStr, action) {
         try {

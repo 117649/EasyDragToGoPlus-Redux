@@ -17,7 +17,6 @@
   const rWindow = Services.wm.getMostRecentBrowserWindow();
   const searchbar = rWindow.document.getElementById("searchbar-new");
   const hasCurrent = !!searchbar && rWindow.getComputedStyle(searchbar).display !== "none";
-  const currentEngine = lazy.SearchService.getEngineByName(searchbar?.searchMode?.engineName);
   const isPrivate = rWindow.PrivateBrowsingUtils.isWindowPrivate(rWindow);
 
   class MozGMenuFunc extends MozXULElement {
@@ -91,9 +90,8 @@
         if ((val == "c" || val == "d") && menu.getAttribute("label").indexOf("[") == -1) {
           var ss = lazy.SearchService;
           let d = isPrivate ? ss.defaultPrivateEngine : ss.defaultEngine;
-          if (val == "c" && hasCurrent)
-            menu.setAttribute("label", menu.getAttribute("label") + "[" + (currentEngine ?? d).name + "]");
-          else if (val == "d" || val == "c" && d && !hasCurrent)
+          if (val == "c" && hasCurrent) d = ss.getEngineByName(searchbar.searchMode?.engineName) ?? d;
+          if (d)
             menu.setAttribute("label", menu.getAttribute("label") + "[" + d.name + "]");
         }
         else if (val != "c" && val != "d")

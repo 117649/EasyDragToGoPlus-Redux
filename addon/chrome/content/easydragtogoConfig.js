@@ -148,11 +148,12 @@ var easyDragSettings = {
 
   createEnginesList: async function (popup) {
     if (popup.childNodes.length > 3) return;
-    var ss = lazy.SearchService;
-    if (!ss) return;
-    var engines = await ss.getEngines();
-    if (ss.defaultEngine)
-      popup.childNodes[0].label += "[" + ss.defaultEngine.name + "]";
+    try {
+      var ss = lazy.SearchService;
+      var engines = await ss.getEngines();
+      if (ss.defaultEngine)
+        popup.childNodes[0].label = popup.getAttribute("defaultenginelabel") + "[" + ss.defaultEngine.name + "]";
+    } catch (e) { return; }
     for (var i = 0; i < engines.length; i++) {
       var m = popup.appendChild(document.createXULElement("menuitem"));
       m.label = m.value = engines[i].name;
