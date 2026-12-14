@@ -146,17 +146,37 @@ var easyDragSettings = {
     }
   },
 
-  createEnginesList: async function (popup) {
-    if (popup.childNodes.length > 3) return;
+  engineLabel: function (popup, value) {
+    const label = popup.getAttribute(value == "c" ? "currentenginelabel" : "defaultenginelabel");
     try {
-      var ss = lazy.SearchService;
-      var engines = await ss.getEngines();
-      if (ss.defaultEngine)
-        popup.childNodes[0].label = popup.getAttribute("defaultenginelabel") + "[" + ss.defaultEngine.name + "]";
-    } catch (e) { return; }
-    for (var i = 0; i < engines.length; i++) {
-      var m = popup.appendChild(document.createXULElement("menuitem"));
-      m.label = m.value = engines[i].name;
+      const browser = window.opener?.gBrowser ? window.opener : Services.wm.getMostRecentBrowserWindow();
+      const engine = browser.easyDragToGo.getSearchEngine(value);
+      if (engine) return label + "[" + engine.name + "]";
+    } catch (e) { }
+    return label;
+  },
+
+  createEnginesList: async function (popup) {
+    let engines = [];
+    try {
+      engines = await lazy.SearchService.getVisibleEngines();
+    } catch (e) { }
+    const menu = popup.parentNode;
+    const { value, label } = menu;
+    const items = popup.childNodes;
+    items[0].label = this.engineLabel(popup, "d");
+    items[1].label = this.engineLabel(popup, "c");
+    if (items.length != engines.length + 3 || engines.some(({ name }, i) => items[i + 3].label != name || items[i + 3].value != name)) {
+      while (items.length > 3) items[3].remove();
+      for (const { name } of engines) {
+        const item = popup.appendChild(document.createXULElement("menuitem"));
+        item.label = name;
+        item.value = name;
+      }
+    }
+    if (value && value != "c" && value != "d") {
+      menu.value = value;
+      if (!menu.selectedItem) menu.setAttribute("label", label);
     }
   },
 

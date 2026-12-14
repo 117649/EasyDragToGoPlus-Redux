@@ -86,11 +86,14 @@ this.easyDragToGo = {
 
         // get search strings
         if ((target == "text" || target == "fromContentOuter.text") && act.indexOf("search-") == 0) {
-            const [, , action] = act.match(this.searchAction) || [];
+            const [, , engineName = "c", action] = act.match(this.searchAction) || [];
             if (!action) return;
             if (/^(fg|bg|cur|site)$/.test(action)) {
                 const submission = this.getSearchSubmission(aURI, act);
-                if (!submission?.uri?.spec) return alert("No Search Engines!");
+                if (!submission?.uri?.spec) {
+                    if (engineName == "c" || engineName == "d") return alert("No Search Engines!");
+                    return alert("Search engine unavailable: " + engineName);
+                }
                 uri = submission.uri.spec;
                 postData.value = submission.postData;
             }
@@ -304,26 +307,24 @@ this.easyDragToGo = {
 
     searchAction: /^search(-)(?:(.+?)-?)?(fg|bg|cur|site|find|savetext|copyToClipboard|list)$/,
 
+    getSearchEngine: function (name, named = false) {
+        const ss = this.SearchService;
+        if (!named && name == "c") {
+            const bar = document.getElementById("searchbar-new");
+            name = (bar && window.getComputedStyle(bar).display !== "none" && bar.searchMode?.engineName) || gURLBar.searchMode?.engineName;
+            if (!name) name = "d";
+            else named = true;
+        }
+        const engine = named || name != "d" ? ss.getEngineByName(name) :
+            PrivateBrowsingUtils.isBrowserPrivate(gBrowser.selectedTab.linkedBrowser) ? ss.defaultPrivateEngine : ss.defaultEngine;
+        return engine?.hidden ? null : engine;
+    },
+
     getSearchSubmission: function (searchStr, action) {
         try {
-            //site search
-            if (action.indexOf("-site") != -1) searchStr = "site:" + URILoadingHelper.getTargetWindow(window).gBrowser.currentURI.host + " " + searchStr;
-
-            const searchbar_new = document.getElementById("searchbar-new");
-            var ss = this.SearchService;
-            var engine, engineName;
-            if (/^search-(.+?)-?(fg|bg|cur|site)$/.test(action)) engineName = RegExp.$1;
-            else engineName = "c";
-
-            let d = PrivateBrowsingUtils.isBrowserPrivate(gBrowser.selectedTab.linkedBrowser) ? ss.defaultPrivateEngine : ss.defaultEngine;
-            let c = (searchbar_new && window.getComputedStyle(searchbar_new).display !== "none" && ss.getEngineByName(searchbar_new.searchMode?.engineName) || ss.getEngineByName(gURLBar.searchMode?.engineName)) ?? d;
-            if (engineName == "c") engine = c ?? d;
-            else if (engineName == "d") engine = d ?? c;
-            else {
-                engine = ss.getEngineByName(engineName);
-                if (!engine) engine = c ?? d;
-            }
-            return engine.getSubmission(searchStr, null);
+            const [, , name = "c", mode] = action.match(this.searchAction);
+            if (mode == "site") searchStr = "site:" + URILoadingHelper.getTargetWindow(window).gBrowser.currentURI.host + " " + searchStr;
+            return this.getSearchEngine(name)?.getSubmission(searchStr, null);
         } catch (e) {
             return null;
         }

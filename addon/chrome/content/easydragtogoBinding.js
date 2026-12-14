@@ -8,17 +8,6 @@
 // leaking to window scope.
 {
 
-  const lazy = {};
-
-  ChromeUtils.defineESModuleGetters(lazy, {
-    SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
-  });
-
-  const rWindow = Services.wm.getMostRecentBrowserWindow();
-  const searchbar = rWindow.document.getElementById("searchbar-new");
-  const hasCurrent = !!searchbar && rWindow.getComputedStyle(searchbar).display !== "none";
-  const isPrivate = rWindow.PrivateBrowsingUtils.isWindowPrivate(rWindow);
-
   class MozGMenuFunc extends MozXULElement {
     constructor() {
       super();
@@ -86,17 +75,9 @@
     set _engine(val) {
       var menu = this.childNodes[1].childNodes[1];
       menu.value = val;
-      try {
-        if ((val == "c" || val == "d") && menu.getAttribute("label").indexOf("[") == -1) {
-          var ss = lazy.SearchService;
-          let d = isPrivate ? ss.defaultPrivateEngine : ss.defaultEngine;
-          if (val == "c" && hasCurrent) d = ss.getEngineByName(searchbar.searchMode?.engineName) ?? d;
-          if (d)
-            menu.setAttribute("label", menu.getAttribute("label") + "[" + d.name + "]");
-        }
-        else if (val != "c" && val != "d")
-          menu.setAttribute("label", val);
-      } catch (e) { }
+      if (val == "c" || val == "d")
+        val = easyDragSettings.engineLabel(menu.firstChild, val);
+      menu.setAttribute("label", val);
     }
 
     get _engine() {
